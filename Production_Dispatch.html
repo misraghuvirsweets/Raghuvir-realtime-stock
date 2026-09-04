@@ -338,6 +338,15 @@
           <div id="inward-items-list"></div>
         </div>
 
+        <label class="history-section-label" style="margin-top:10px;">Add a Material Manually</label>
+        <div class="manual-form-row">
+          <select id="inward-manual-material-select" class="manual-form-select">
+            <option value="">Select material...</option>
+          </select>
+          <input id="inward-manual-qty-input" class="manual-form-input" type="number" step="any" placeholder="Qty" style="max-width:100px;">
+          <button class="master-btn" type="button" style="flex:0 0 auto; padding:11px 16px;" onclick="addManualInwardMaterial()">+ Add</button>
+        </div>
+
         <label class="history-section-label" style="margin-top:10px;">Receiver's Name</label>
         <input id="inward-receiver-name" class="inward-receiver-input" type="text" placeholder="Enter the name of the person who received this stock">
 
@@ -558,8 +567,35 @@
       $("menu-screen").hidden = true;
       $("inward-screen").hidden = false;
       $("inward-receiver-name").value = "";
+      $("inward-manual-qty-input").value = "";
       setInwardStatus("", "");
       loadInwardItemsForCategory();
+      loadInwardMaterialsDropdown();
+    }
+
+    function loadInwardMaterialsDropdown() {
+      var sel = $("inward-manual-material-select");
+      sel.innerHTML = '<option value="">Loading...</option>';
+      google.script.run.withSuccessHandler(function(materials){
+        sel.innerHTML = '<option value="">Select material...</option>';
+        (materials || []).forEach(function(m){ var opt = document.createElement("option"); opt.value = m; opt.textContent = m; sel.appendChild(opt); });
+      }).withFailureHandler(function(e){ sel.innerHTML = '<option value="">Could not load materials</option>'; }).getInwardMaterialsListWeb();
+    }
+
+    // Manually add a material (from the "Inward Materials" dropdown, sourced from the Purchase
+    // sheet's reference column) straight into the batch being built — same array, same Save
+    // flow, same IMS update and Raw_Material_Log entry as the purchase-based items above.
+    function addManualInwardMaterial() {
+      var matName = $("inward-manual-material-select").value;
+      var qty = parseFloat($("inward-manual-qty-input").value);
+      if (!matName) { alert("Please select a material."); return; }
+      if (isNaN(qty) || qty <= 0) { alert("Please enter a valid quantity greater than 0."); return; }
+
+      inwardItemsCache.push({ name: matName, category: INWARD_FIXED_CATEGORY, date: "Manual", purchasedQty: qty, unit: "" });
+      renderInwardItemsList(inwardItemsCache);
+      $("inward-manual-material-select").value = "";
+      $("inward-manual-qty-input").value = "";
+      setInwardStatus(matName + " added — set the received qty below and Save when ready.", "success");
     }
 
     function exitInwardScreen() {
