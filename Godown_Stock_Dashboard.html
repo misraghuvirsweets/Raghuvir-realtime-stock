@@ -151,7 +151,6 @@
         </div>
         <div class="formula-banner" id="formulaBanner"></div>
         <label style="font-size:12.5px; font-weight:600; color:var(--text-soft);"><input type="checkbox" id="hideZero" checked onchange="render()"> Hide items with no stock and no movement</label>
-        <label style="font-size:12.5px; font-weight:600; color:var(--text-soft);"><input type="checkbox" id="showExtra" onchange="render()"> Show Return / Outward / Consumption columns</label>
         <input id="search" class="search-input" type="text" placeholder="Search item..." oninput="render()">
         <div class="summary" id="summary"></div>
         <div id="table-box">Loading...</div>
@@ -282,8 +281,8 @@
     function render(){
       if (!data) return;
       var prev = fmt(data.prevDate), today = fmt(data.date);
-      var extra = $("showExtra").checked;
-      $("formulaBanner").innerText = 'Opening Stock (= Closing of ' + prev + ')  +  Total Production (' + today + ')  −  Total Dispatch (' + today + ')  =  Closing Stock (' + today + ').  Tomorrow\'s Opening = today\'s Closing.' + (extra ? '  (Return adds; Outward & Consumption subtract.)' : '');
+      var extra = false;
+      $("formulaBanner").innerText = 'Opening Stock (= Closing of ' + prev + ')  +  Total Production (' + today + ')  −  Total Dispatch (' + today + ')  =  Closing Stock (' + today + ').  Tomorrow\'s Opening = today\'s Closing.';
       var hide = $("hideZero").checked, q = ($("search").value || "").trim().toLowerCase();
       var rows = data.rows.filter(function(r){
         if (hide && !data.onlySetItems && !r.opening && !r.production && !r.ret && !r.dispatch && !r.outward && !r.consumption && !r.closing) return false;
