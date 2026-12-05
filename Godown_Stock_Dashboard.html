@@ -286,7 +286,7 @@
       $("formulaBanner").innerText = 'Opening Stock (= Closing of ' + prev + ')  +  Total Production (' + today + ')  −  Total Dispatch (' + today + ')  =  Closing Stock (' + today + ').  Tomorrow\'s Opening = today\'s Closing.' + (extra ? '  (Return adds; Outward & Consumption subtract.)' : '');
       var hide = $("hideZero").checked, q = ($("search").value || "").trim().toLowerCase();
       var rows = data.rows.filter(function(r){
-        if (hide && !r.opening && !r.production && !r.ret && !r.dispatch && !r.outward && !r.consumption && !r.closing) return false;
+        if (hide && !data.onlySetItems && !r.opening && !r.production && !r.ret && !r.dispatch && !r.outward && !r.consumption && !r.closing) return false;
         return !q || r.item.toLowerCase().indexOf(q) !== -1;
       });
       var t = { opening:0, production:0, ret:0, dispatch:0, outward:0, consumption:0, closing:0 };
@@ -300,7 +300,7 @@
         '<div class="card"><div class="num" style="color:var(--navy)">' + t.closing + '</div><div class="lbl">Closing (' + today + ')</div></div>';
 
       var box = $("table-box");
-      if (!rows.length) { box.innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">No items for this filter.</div>'; return; }
+      if (!rows.length) { box.innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">' + (data.onlySetItems ? 'Is date tak Godown_Opening_Stock me koi product set nahi hai. Wo date ya uske baad ki date chuno.' : 'No items for this filter.') + '</div>'; return; }
       var head = '<th>#</th><th>Item</th><th>Category</th><th class="num">Opening<br><span style="font-weight:400;font-size:9px;text-transform:none;">(' + prev + ')</span></th><th class="num">+ Production</th>' +
         (extra ? '<th class="num">+ Return</th>' : '') + '<th class="num">− Dispatch</th>' +
         (extra ? '<th class="num">− Outward</th><th class="num">− Consumption</th>' : '') +
