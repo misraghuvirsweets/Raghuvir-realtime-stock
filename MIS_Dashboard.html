@@ -126,7 +126,7 @@
     <div class="panel" id="view-godown">
       <div class="panel-head">🏭 Godown Stock (Savali Factory — Master List)</div>
       <div class="panel-body" id="godown-list-view">
-        <p style="font-size:12px; color:var(--text-soft); margin:0;">Shows current cumulative stock (all-time Production − Dispatch) by default. Pick a date and tap "View" to see what stock looked like at the end of that day instead.</p>
+        <p style="font-size:12px; color:var(--text-soft); margin:0;">Shows current cumulative stock (all-time Production + Vishrambagh Return − Dispatch) by default. Pick a date and tap "View" to see what stock looked like at the end of that day instead.</p>
         <div class="filter-row">
           <select id="godown-category-filter" class="filter-select"><option value="All">All Categories</option></select>
           <input id="godown-asof-date" class="filter-input" type="date">
@@ -157,7 +157,7 @@
         </div>
         <div class="filter-row">
           <select id="rec-type-filter" class="filter-select" onchange="handleRecTypeChange()">
-            <option value="All">All Types</option><option value="PRODUCTION">Production</option><option value="DISPATCH">Dispatch</option><option value="OUTWARD">Outward</option><option value="CONSUMPTION">Consumption</option><option value="SALE">Sale</option>
+            <option value="All">All Types</option><option value="PRODUCTION">Production</option><option value="DISPATCH">Dispatch</option><option value="OUTWARD">Outward</option><option value="CONSUMPTION">Consumption</option><option value="SALE">Sale</option><option value="RETURN">Vishrambagh Return</option>
           </select>
           <select id="rec-location-filter" class="filter-select">
             <option value="All">All Locations</option><option value="Savali Factory">Savali Factory</option>
@@ -408,19 +408,20 @@
       DISPATCH: { cls: "disp", icon: "⬇ DISPATCH" },
       OUTWARD: { cls: "outw", icon: "↘ OUTWARD" },
       CONSUMPTION: { cls: "cons", icon: "🍽️ CONSUMPTION" },
-      SALE: { cls: "sale", icon: "🛍️ SALE" }
+      SALE: { cls: "sale", icon: "🛍️ SALE" },
+      RETURN: { cls: "prod", icon: "↩ VISHRAMBAGH RETURN" }
     };
     function txnTypeStyle_(type) { return TXN_TYPE_STYLE[type] || { cls: "sale", icon: type }; }
 
     function renderItemHistory(historyList) {
       var box = $("history-list");
-      if (!historyList || historyList.length === 0) { box.innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">No PRODUCTION/DISPATCH/OUTWARD/CONSUMPTION transactions recorded yet for this item (branch POS sales appear in the Sales tab instead).</div>'; return; }
+      if (!historyList || historyList.length === 0) { box.innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">No PRODUCTION/RETURN/DISPATCH/OUTWARD/CONSUMPTION transactions recorded yet for this item (branch POS sales appear in the Sales tab instead).</div>'; return; }
       var html = "";
       for (var i = 0; i < historyList.length; i++) {
         var txn = historyList[i];
         var style = txnTypeStyle_(txn.type);
         var cls = style.cls, icon = style.icon;
-        var sign = txn.type === "PRODUCTION" ? "+" : "-";
+        var sign = (txn.type === "PRODUCTION" || txn.type === "RETURN") ? "+" : "-";
         var branchLine = txn.branch ? (" | Branch: " + txn.branch) : "";
         var valueLine = txn.value ? (" | ₹" + Number(txn.value).toLocaleString('en-IN')) : "";
         html += `<div class="txn-row"><div class="txn-left"><span class="txn-type-tag ${cls}">${icon}</span><span style="color:var(--text-soft); font-size:11px;">${txn.timestamp}${branchLine}${valueLine}</span></div><span class="txn-qty-change ${cls}">${sign}${txn.qty}</span></div>`;
