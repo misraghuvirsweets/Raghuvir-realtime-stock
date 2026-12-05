@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raghuvir Sweets & Bakers — Godown Stock Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght=600&family=Inter:wght=400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#F3EDE2; --surface:#FFFFFF; --text:#261E16; --text-soft:#706254; --border:#DFD2BF;
+      --navy:#2C4A5E; --navy-soft:#DCE6EA; --gold:#96731E; --gold-soft:#F3E7C9;
+      --green:#3D5E26; --green-soft:#DFE8D5; --terracotta:#A63C19; --terracotta-soft:#F5DFD6;
+      --radius:16px;
+    }
+    *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body{ margin:0; background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; }
+    .wrap{ width:100%; max-width:1180px; margin:0 auto; padding:16px 14px 48px; }
+
+    header{ text-align:center; margin-bottom:16px; }
+    header h1{ font-family:'Fraunces',serif; font-size:clamp(20px,4vw,28px); font-weight:600; margin:0; color:var(--text); }
+    header p{ margin:3px 0 0; font-size:13px; color:var(--text-soft); font-weight:500; }
+
+    .panel{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; box-shadow:0 6px 20px rgba(0,0,0,0.04); margin-bottom:16px; }
+    .panel-head{ display:flex; align-items:center; gap:8px; padding:14px 16px; font-family:'Fraunces',serif; font-size:17px; font-weight:600; border-bottom:1px solid var(--border); background:var(--navy-soft); color:var(--navy); }
+    .panel-body{ padding:16px; display:flex; flex-direction:column; gap:12px; }
+
+    .top-tab-row{ display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+    .top-tab-btn{
+      flex:1 1 110px; padding:12px 4px; border-radius:12px; font-size:13px; font-weight:700;
+      font-family:inherit; cursor:pointer; border:2px solid var(--navy); background:#fff; color:var(--navy);
+    }
+    .top-tab-btn.active{ background:var(--navy); color:#fff; }
+
+    .sub-tab-row{ display:flex; gap:8px; flex-wrap:wrap; }
+    .sub-tab-btn{ padding:9px 14px; border-radius:9px; font-size:12.5px; font-weight:700; font-family:inherit; cursor:pointer; border:2px solid var(--gold); background:#fff; color:var(--gold); }
+    .sub-tab-btn.active{ background:var(--gold); color:#fff; }
+
+    .filter-row{ display:flex; gap:8px; flex-wrap:wrap; }
+    .filter-select, .filter-input{
+      flex:1 1 160px; padding:10px 10px; border:1px solid var(--border); border-radius:10px;
+      font-size:13px; font-family:inherit; background:#fff; color:var(--text); outline:none;
+    }
+    .filter-row input[type=date]{ flex:1 1 160px; padding:10px 10px; border:1px solid var(--border); border-radius:10px; font-size:13px; }
+    .search-input{ width:100%; padding:11px 14px; border:1px solid var(--border); border-radius:10px; font-size:14px; font-family:inherit; background:#fff; color:var(--text); outline:none; }
+
+    .master-btn { width:100%; padding:14px; border:none; border-radius:10px; font-size:14.5px; font-weight:700; font-family:inherit; color:#fff; cursor:pointer; background:var(--navy); box-shadow:0 4px 12px rgba(0,0,0,0.08); }
+    .master-btn:active { opacity:0.92; transform:translateY(1px); }
+    .master-btn:disabled{ opacity:0.5; cursor:not-allowed; }
+    @media (min-width:700px){ .master-btn{ width:auto; padding:12px 28px; align-self:flex-start; } }
+
+    .history-section-label { display:block; font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-soft); font-weight:700; margin-top:4px; }
+    .scroll-box { border:1px solid var(--border); border-radius:12px; background:#FAF7F2; max-height:440px; overflow-y:auto; padding:2px 12px; }
+    @media (min-width:760px){
+      .scroll-box.grid-box{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px; padding:12px; align-content:start; }
+      .scroll-box.grid-box .dash-row, .scroll-box.grid-box .history-row{ border:1px solid var(--border); border-radius:10px; padding:12px; background:#fff; border-bottom:1px solid var(--border); }
+    }
+
+    .status-msg-bar{ min-height:18px; font-size:13px; font-weight:600; text-align:center; }
+    .status-msg-bar.success{ color:var(--green); }
+    .status-msg-bar.error{ color:var(--terracotta); }
+
+    .dash-row{ display:flex; flex-direction:column; gap:6px; font-size:13px; padding:11px 0; border-bottom:1px dashed var(--border); }
+    .dash-row:last-child{ border-bottom:none; }
+    .dash-row-top{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+    .dash-row-name{ font-weight:700; color:var(--text); font-size:14px; }
+    .dash-row-loc{ font-size:10.5px; color:var(--navy); font-weight:700; text-transform:uppercase; letter-spacing:0.04em; background:var(--navy-soft); padding:2px 7px; border-radius:6px; white-space:nowrap; }
+    .dash-row-figs{ display:flex; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--text-soft); }
+    .dash-row-figs b{ color:var(--text); }
+    .dash-row-value{ font-weight:700; color:var(--gold); font-size:13px; }
+    .dash-row-flag{ font-size:11px; color:var(--terracotta); font-weight:700; }
+    .dash-row-info{ font-size:11px; color:var(--navy); font-weight:600; }
+
+    .stock-row{ cursor:pointer; }
+    .stock-row:active{ opacity:0.7; }
+    .stock-badge{ font-weight:700; color:var(--navy); background:#EAF1F4; padding:5px 10px; border-radius:8px; font-size:14px; min-width:34px; text-align:center; }
+    .stock-badge.low{ color:#9E2F11; background:#F5DFD6; }
+    .chevron-icon{ color:var(--text-soft); font-size:14px; }
+    .history-row { display:flex; justify-content:space-between; align-items:center; font-size:13.5px; padding:11px 0; border-bottom:1px dashed var(--border); gap:8px; }
+    .history-row:last-child { border-bottom:none; }
+    .history-left { display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .history-left strong{ overflow-wrap:anywhere; }
+    .history-right { display:flex; align-items:center; gap:12px; flex-shrink:0; }
+
+    #history-view{ display:none; flex-direction:column; gap:12px; }
+    .back-btn{ border:none; background:none; font-size:14px; cursor:pointer; color:var(--navy); padding:2px 0; font-weight:700; align-self:flex-start; }
+    .history-item-header{ background:var(--navy-soft); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:2px; }
+    .history-item-header strong{ font-family:'Fraunces',serif; font-size:17px; color:var(--navy); }
+    .history-item-header span{ font-size:12px; color:var(--text-soft); font-weight:600; }
+    .txn-row{ display:flex; justify-content:space-between; align-items:center; font-size:13px; padding:10px 0; border-bottom:1px dashed var(--border); gap:8px; }
+    .txn-row:last-child{ border-bottom:none; }
+    .txn-left{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .txn-type-tag{ font-weight:700; font-size:13px; }
+    .txn-type-tag.prod{ color:var(--green); } .txn-type-tag.disp{ color:var(--terracotta); } .txn-type-tag.sale{ color:var(--gold); }
+    .txn-qty-change{ font-weight:700; font-size:14px; padding:4px 9px; border-radius:6px; flex-shrink:0; }
+    .txn-qty-change.prod{ color:var(--green); background:var(--green-soft); }
+    .txn-qty-change.disp{ color:var(--terracotta); background:var(--terracotta-soft); }
+    .txn-qty-change.sale{ color:var(--gold); background:var(--gold-soft); }
+
+    .diag-line{ font-size:12px; color:var(--text-soft); line-height:1.7; }
+    .diag-line b{ color:var(--navy); }
+
+    /* ---- pivot tables (Dispatch / Production / Sales) + Closing Stock table ---- */
+    .formula-banner{ padding:12px 14px; background:#fff8f0; border:1px dashed var(--gold); border-radius:8px; font-size:13px; color:#5a3a1a; font-weight:600; }
+    .summary{ display:flex; flex-wrap:wrap; gap:10px; }
+    .card{ flex:1; min-width:110px; background:#fff; border:1px solid var(--border); border-radius:10px; padding:12px 14px; text-align:center; }
+    .card .num{ font-size:22px; font-weight:700; }
+    .card .lbl{ font-size:11px; color:#777; margin-top:2px; }
+    table.verify-table{ width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; font-size:13px; min-width:640px; }
+    table.verify-table th, table.verify-table td{ padding:9px 10px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
+    table.verify-table th{ background:#faf5f0; font-size:11px; text-transform:uppercase; letter-spacing:.3px; color:#666; }
+    tr.mismatch{ background:#fdecea; }
+    tr.noentry{ background:#f2f2f2; color:#888; }
+    .status-pill{ padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; white-space:nowrap; }
+    .status-OK{ background:#eafaf1; color:var(--green); }
+    .status-MISMATCH{ background:#fdecea; color:var(--terracotta); }
+    .status-No-Closing-Entry,.status-No-Opening-Data{ background:#eee; color:#7f8c8d; }
+    .status-Unknown{ background:#eee; color:#7f8c8d; }
+    .table-wrap{ overflow-x:auto; }
+    #global-filter-bar{ margin-bottom:14px; }
+  </style>
+  <style>
+    .day-nav{ display:flex; gap:8px; }
+    .day-nav button{ flex:1; padding:10px; border-radius:10px; border:2px solid var(--navy); background:#fff; color:var(--navy); font-weight:700; font-family:inherit; cursor:pointer; }
+    table.verify-table td.num, table.verify-table th.num{ text-align:right; }
+    .plus{ color:var(--green); } .minus{ color:var(--terracotta); }
+    .closing-cell{ font-weight:700; color:var(--navy); }
+    tr.total-row td{ background:#faf5f0; font-weight:700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Raghuvir Sweets & Bakers</h1>
+      <p>Godown Stock Dashboard — Savali Factory (daily, real-time)</p>
+    </header>
+
+    <div class="panel">
+      <div class="panel-head">🏬 Godown Daily Stock</div>
+      <div class="panel-body">
+        <div class="filter-row">
+          <input type="date" id="dateFilter" class="filter-input">
+          <select id="categoryFilter" class="filter-select"><option value="All">All Categories</option></select>
+          <button class="master-btn" type="button" style="flex:1 1 130px;" onclick="loadLedger()">🔄 Load</button>
+        </div>
+        <div class="day-nav">
+          <button type="button" onclick="shiftDay(-1)">◀ Previous Day</button>
+          <button type="button" onclick="setToday()">Today</button>
+          <button type="button" onclick="shiftDay(1)">Next Day ▶</button>
+        </div>
+        <div class="formula-banner" id="formulaBanner"></div>
+        <label style="font-size:12.5px; font-weight:600; color:var(--text-soft);"><input type="checkbox" id="hideZero" checked onchange="render()"> Hide items with no stock and no movement</label>
+        <label style="font-size:12.5px; font-weight:600; color:var(--text-soft);"><input type="checkbox" id="showExtra" onchange="render()"> Show Return / Outward / Consumption columns</label>
+        <input id="search" class="search-input" type="text" placeholder="Search item..." oninput="render()">
+        <div class="summary" id="summary"></div>
+        <div id="table-box">Loading...</div>
+      </div>
+    </div>
+    <div id="global-status" class="status-msg-bar"></div>
+  </div>
+
+  <script>
+    // ============================================================================
+    // ⚠️ EDIT THIS — paste your deployed Apps Script Web App URL (ends in /exec).
+    // Deploy: Apps Script editor → Deploy → New deployment → Web app → Execute as Me,
+    // Access: Anyone. Copy the resulting URL here.
+    var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwFSBEAxxd1KQjYeeTBJZ86mABfH4ojsuyqXcLjMZ9NBfvUYJ9SS3nqmrMefEgDsU-w/exec';
+    // ============================================================================
+    //
+    // This page is hosted outside Apps Script (e.g. GitHub Pages), so it can't use
+    // google.script.run directly — that only works for HTML served BY Apps Script.
+    // This shim recreates the same google.script.run.functionName(args)
+    //   .withSuccessHandler(fn).withFailureHandler(fn)
+    // call pattern used throughout this file, but sends each call as a JSONP
+    // request (a dynamically-inserted <script> tag) to the deployed Web App,
+    // which routes it to the real server function via ?action=functionName.
+    // JSONP is used (not fetch) because Apps Script Web App responses don't
+    // include CORS headers, so a cross-origin fetch() would be blocked by the
+    // browser — a <script> tag isn't subject to that restriction.
+    (function () {
+      var callbackCounter = 0;
+
+      function jsonpCall(functionName, args, successHandler, failureHandler) {
+        if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.indexOf('PASTE_YOUR_DEPLOYED') === 0) {
+          var msg = 'APPS_SCRIPT_URL is not set yet — paste your deployed /exec URL at the top of the <script> block.';
+          console.error(msg);
+          if (failureHandler) failureHandler({ message: msg });
+          return;
+        }
+
+        var callbackName = '__gs_cb_' + (callbackCounter++) + '_' + Date.now();
+        var script = document.createElement('script');
+
+        function cleanup() {
+          delete window[callbackName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[callbackName] = function (response) {
+          cleanup();
+          if (!response || response.__ok === false) {
+            var errMsg = (response && response.__error) || ('Unknown server error calling ' + functionName);
+            if (failureHandler) failureHandler({ message: errMsg }); else console.error(errMsg);
+            return;
+          }
+          if (successHandler) successHandler(response.result);
+        };
+
+        var url = APPS_SCRIPT_URL
+          + '?action=' + encodeURIComponent(functionName)
+          + '&callback=' + encodeURIComponent(callbackName)
+          + '&args=' + encodeURIComponent(JSON.stringify(args || []));
+
+        script.src = url;
+        script.onerror = function () {
+          cleanup();
+          if (failureHandler) failureHandler({ message: 'Network error calling ' + functionName + ' (check APPS_SCRIPT_URL and that the deployment is accessible to Anyone).' });
+        };
+        document.body.appendChild(script);
+      }
+
+      function makeRunProxy() {
+        var pendingSuccess = null;
+        var pendingFailure = null;
+
+        var proxy = new Proxy({}, {
+          get: function (target, prop) {
+            if (prop === 'withSuccessHandler') {
+              return function (fn) { pendingSuccess = fn; return proxy; };
+            }
+            if (prop === 'withFailureHandler') {
+              return function (fn) { pendingFailure = fn; return proxy; };
+            }
+            if (prop === 'withUserObject') {
+              return function () { return proxy; }; // not needed here, no-op for compatibility
+            }
+            return function () {
+              var args = Array.prototype.slice.call(arguments);
+              var s = pendingSuccess, f = pendingFailure;
+              pendingSuccess = null;
+              pendingFailure = null;
+              jsonpCall(String(prop), args, s, f);
+            };
+          }
+        });
+        return proxy;
+      }
+
+      window.google = window.google || {};
+      window.google.script = window.google.script || {};
+      window.google.script.run = makeRunProxy();
+    })();
+    function $(id){ return document.getElementById(id); }
+    function setStatus(msg, cls){ var b = $("global-status"); b.innerText = msg; b.className = "status-msg-bar " + (cls || ""); }
+    function ymd(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+    function fmt(dateStr){ var d = new Date(dateStr + 'T00:00:00'); var m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; return String(d.getDate()).padStart(2,'0') + '-' + m[d.getMonth()] + '-' + d.getFullYear(); }
+    function r2(n){ return Math.round(n * 100) / 100; }
+
+    var data = null;
+
+    function setToday(){ $("dateFilter").value = ymd(new Date()); loadLedger(); }
+    function shiftDay(n){
+      var v = $("dateFilter").value; if (!v) return setToday();
+      var d = new Date(v + 'T00:00:00'); d.setDate(d.getDate() + n);
+      $("dateFilter").value = ymd(d); loadLedger();
+    }
+
+    function loadLedger(){
+      var date = $("dateFilter").value;
+      if (!date) { setStatus("Pick a date first.", "error"); return; }
+      $("table-box").innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">Loading… (computing live)</div>';
+      setStatus("Loading godown stock for " + fmt(date) + "...", "");
+      google.script.run.withSuccessHandler(function(res){
+        if (!res || !res.success) { $("table-box").innerHTML = '<div style="text-align:center; color:#888; padding:15px;">' + (res ? res.message : 'Error') + '</div>'; setStatus("Failed to load.", "error"); return; }
+        data = res; render();
+        setStatus("Loaded " + fmt(res.date) + (res.saved ? " — saved to Godown_Daily_Stock sheet." : "."), "success");
+      }).withFailureHandler(function(e){ setStatus("Error: " + e.message, "error"); })
+        .getGodownDailyLedgerWeb({ date: date, category: $("categoryFilter").value, hideZero: false });
+    }
+
+    function render(){
+      if (!data) return;
+      var prev = fmt(data.prevDate), today = fmt(data.date);
+      var extra = $("showExtra").checked;
+      $("formulaBanner").innerText = 'Opening Stock (= Closing of ' + prev + ')  +  Total Production (' + today + ')  −  Total Dispatch (' + today + ')  =  Closing Stock (' + today + ').  Tomorrow\'s Opening = today\'s Closing.' + (extra ? '  (Return adds; Outward & Consumption subtract.)' : '');
+      var hide = $("hideZero").checked, q = ($("search").value || "").trim().toLowerCase();
+      var rows = data.rows.filter(function(r){
+        if (hide && !r.opening && !r.production && !r.ret && !r.dispatch && !r.outward && !r.consumption && !r.closing) return false;
+        return !q || r.item.toLowerCase().indexOf(q) !== -1;
+      });
+      var t = { opening:0, production:0, ret:0, dispatch:0, outward:0, consumption:0, closing:0 };
+      rows.forEach(function(r){ for (var k in t) t[k] += r[k]; });
+      for (var k in t) t[k] = r2(t[k]);
+
+      $("summary").innerHTML =
+        '<div class="card"><div class="num">' + t.opening + '</div><div class="lbl">Opening (' + prev + ')</div></div>' +
+        '<div class="card"><div class="num plus">+' + t.production + '</div><div class="lbl">Production</div></div>' +
+        '<div class="card"><div class="num minus">−' + t.dispatch + '</div><div class="lbl">Dispatch</div></div>' +
+        '<div class="card"><div class="num" style="color:var(--navy)">' + t.closing + '</div><div class="lbl">Closing (' + today + ')</div></div>';
+
+      var box = $("table-box");
+      if (!rows.length) { box.innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">No items for this filter.</div>'; return; }
+      var head = '<th>#</th><th>Item</th><th>Category</th><th class="num">Opening<br><span style="font-weight:400;font-size:9px;text-transform:none;">(' + prev + ')</span></th><th class="num">+ Production</th>' +
+        (extra ? '<th class="num">+ Return</th>' : '') + '<th class="num">− Dispatch</th>' +
+        (extra ? '<th class="num">− Outward</th><th class="num">− Consumption</th>' : '') +
+        '<th class="num">Closing<br><span style="font-weight:400;font-size:9px;text-transform:none;">(' + today + ')</span></th>';
+      var html = '<div class="table-wrap"><table class="verify-table"><thead><tr>' + head + '</tr></thead><tbody>';
+      rows.forEach(function(r, i){
+        html += '<tr' + (r.closing < 0 ? ' class="mismatch"' : '') + '><td>' + (i+1) + '</td><td>' + r.item + '</td><td>' + (r.category || '—') + '</td>' +
+          '<td class="num">' + r.opening + '</td><td class="num plus">' + r.production + '</td>' +
+          (extra ? '<td class="num plus">' + r.ret + '</td>' : '') + '<td class="num minus">' + r.dispatch + '</td>' +
+          (extra ? '<td class="num minus">' + r.outward + '</td><td class="num minus">' + r.consumption + '</td>' : '') +
+          '<td class="num closing-cell"' + (r.closing < 0 ? ' style="color:var(--terracotta)"' : '') + '>' + r.closing + '</td></tr>';
+      });
+      html += '<tr class="total-row"><td></td><td>TOTAL</td><td></td><td class="num">' + t.opening + '</td><td class="num">' + t.production + '</td>' +
+        (extra ? '<td class="num">' + t.ret + '</td>' : '') + '<td class="num">' + t.dispatch + '</td>' +
+        (extra ? '<td class="num">' + t.outward + '</td><td class="num">' + t.consumption + '</td>' : '') +
+        '<td class="num">' + t.closing + '</td></tr></tbody></table></div>';
+      box.innerHTML = html;
+    }
+
+    window.addEventListener('DOMContentLoaded', function(){
+      $("dateFilter").value = ymd(new Date());
+      $("dateFilter").addEventListener('change', loadLedger);
+      $("categoryFilter").addEventListener('change', loadLedger);
+      google.script.run.withSuccessHandler(function(cats){
+        (cats || []).forEach(function(c){ var o = document.createElement("option"); o.value = c; o.textContent = c; $("categoryFilter").appendChild(o); });
+      }).getCategoriesWeb();
+      loadLedger();
+    });
+  </script>
+</body>
+</html>
