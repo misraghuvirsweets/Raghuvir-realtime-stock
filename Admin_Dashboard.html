@@ -448,9 +448,9 @@
         // so "Dispatch"/"Sales" here actually mean Production (in) / Dispatch out (out), not
         // the branch meaning of "dispatch received"/"sales sold". Relabel so it's unambiguous
         // instead of relying on a small print note elsewhere on the page.
-        $("v-th-dispatch").textContent = 'Production';
+        $("v-th-dispatch").textContent = 'Production + Return';
         $("v-th-sales").textContent = 'Dispatch (Out)';
-        $("v-formulaBanner").innerText = 'Savali Factory — Opening Stock (Yesterday, ' + prevDisplay + ', after Production − Dispatch)  +  Production (' + todayDisplay + ')  −  Dispatch Out (' + todayDisplay + ')  =  System-Generated Closing (' + todayDisplay + '). No manual count exists for the factory, so Actual always equals this calculated figure.';
+        $("v-formulaBanner").innerText = 'Savali Factory — Opening Stock (Yesterday, ' + prevDisplay + ', after Production − Dispatch)  +  Production & Vishrambagh Return (' + todayDisplay + ')  −  Dispatch Out (' + todayDisplay + ')  =  System-Generated Closing (' + todayDisplay + '). No manual count exists for the factory, so Actual always equals this calculated figure.';
       } else {
         $("v-th-dispatch").textContent = 'Dispatch';
         $("v-th-sales").textContent = 'Sales';
