@@ -283,8 +283,8 @@
       var prev = fmt(data.prevDate), today = fmt(data.date), reset = fmt(data.resetDate);
       var banner = 'Opening Stock (= Closing of ' + prev + ')  +  Total Production (' + today + ')  −  Total Dispatch (' + today + ')  =  Closing Stock (' + today + ').  Tomorrow\'s Opening = today\'s Closing.';
       if (data.isBackupPeriod) banner = '⚠ BACKUP VIEW — ' + today + ' is before the reset date (' + reset + '). This is the OLD calculation, kept only for reference.';
-      else if (data.isResetDay) banner = 'RESET DAY (' + reset + ') — Production & Dispatch are this day\'s real entries. Closing = the figure you entered in the Godown_Closing_Stock sheet. Opening = Closing − Production + Dispatch (worked backwards). Running stock starts from this Closing on the next day.';
-      else if (data.prevDate === data.resetDate) banner += '  (Opening today = your manual Closing of ' + reset + ' from the Godown_Closing_Stock sheet.)';
+      else if (data.isResetDay) banner = 'RESET DAY (' + reset + ') — Production & Dispatch are this day\'s real entries. Closing = the figure you entered in the Bakery_Closing_Stock sheet. Opening = Closing − Production + Dispatch (worked backwards). Running stock starts from this Closing on the next day.';
+      else if (data.prevDate === data.resetDate) banner += '  (Opening today = your manual Closing of ' + reset + ' from the Bakery_Closing_Stock sheet.)';
       $("formulaBanner").innerText = banner;
       $("formulaBanner").style.background = data.isBackupPeriod ? 'var(--terracotta-soft)' : '';
 
@@ -304,7 +304,7 @@
         '<div class="card"><div class="num" style="color:var(--navy)">' + t.closing + '</div><div class="lbl">Closing (' + today + ')</div></div>';
 
       var box = $("table-box");
-      if (!rows.length) { box.innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">No stock or entries for this date. (Have you filled the ' + reset + ' closing stock in the Godown_Closing_Stock sheet?)</div>'; return; }
+      if (!rows.length) { box.innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">No stock or entries for this date. (Have you filled the ' + reset + ' closing stock in the Bakery_Closing_Stock sheet?)</div>'; return; }
       var html = '<div class="table-wrap"><table class="verify-table"><thead><tr><th>#</th><th>Item</th><th>Category</th>' +
         '<th class="num">Opening<br><span style="font-weight:400;font-size:9px;text-transform:none;">(' + prev + ' closing)</span></th>' +
         '<th class="num">+ Production</th><th class="num">− Dispatch</th>' +
