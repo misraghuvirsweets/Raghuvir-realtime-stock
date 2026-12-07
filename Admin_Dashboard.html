@@ -125,7 +125,7 @@
   <div class="wrap">
     <header>
       <h1>Raghuvir Sweets & Bakers</h1>
-      <p>Admin Dashboard — real-time, no nightly batch jobs</p>
+      <p>Admin Dashboard — real-time, starting 06-Dec-2026</p>
     </header>
 
     <div class="top-tab-row">
@@ -136,7 +136,6 @@
       <button class="top-tab-btn" id="top-tab-rawmat" type="button" onclick="switchTopTab('rawmat')">Raw Materials</button>
     </div>
     <p style="text-align:center; font-size:12px; color:var(--text-soft); margin:0 0 14px;">Godown, Records, Links, and Admin now live on their own page — <a href="MIS_Dashboard.html" target="_blank" style="color:var(--navy); font-weight:700;">open MIS Dashboard</a>.</p>
-    <p style="text-align:center; font-size:12px; color:var(--text-soft); margin:-8px 0 14px;">Daily Godown stock (Opening + Production − Dispatch = Closing) — <a href="Godown_Stock_Dashboard.html" target="_blank" style="color:var(--navy); font-weight:700;">open Godown Stock Dashboard</a>.</p>
 
     <!-- Shared filter bar — drives Dispatch / Production / Sales / Closing Stock. Hidden on MIS Dashboard. -->
     <div class="filter-row" id="global-filter-bar">
@@ -334,6 +333,10 @@
     })();
     function $(id){ return document.getElementById(id); }
     var BRANCHES = ['Ram Mandir', 'Vishrambagh'];
+    // Admin Dashboard starts fresh from this date. Older data is NOT deleted from any sheet —
+    // it just can't be picked here. Savali Factory stock on this date opens from the
+    // 05-Dec-2026 closing entered in the Godown_Closing_Stock sheet (items not entered = 0).
+    var ADMIN_START_DATE = '2026-12-06';
 
     function setStatus(msg, cls) { var bar = $("global-status"); bar.innerText = msg; bar.className = "status-msg-bar " + (cls || ""); }
 
@@ -357,6 +360,8 @@
       globalFiltersLoaded = true;
       var today = new Date();
       $("g-dateFilter").value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
+      $("g-dateFilter").min = ADMIN_START_DATE;
+      if ($("g-dateFilter").value < ADMIN_START_DATE) $("g-dateFilter").value = ADMIN_START_DATE;
 
       google.script.run.withSuccessHandler(function(branches){
         var sel = $("g-branchFilter");
@@ -376,6 +381,10 @@
 
     function reloadActiveDataTab(tab) {
       tab = tab || TOP_TABS.find(function(t){ return !$("view-" + t).hidden; });
+      if (tab !== 'rawmat' && $("g-dateFilter").value && $("g-dateFilter").value < ADMIN_START_DATE) {
+        $("g-dateFilter").value = ADMIN_START_DATE;
+        setStatus("Admin Dashboard starts from 06-Dec-2026 — showing that date. (Older data is still safe in the sheets.)", "error");
+      }
       if (tab === 'dispatch') loadDispatchTab();
       else if (tab === 'production') loadProductionTab();
       else if (tab === 'sales') loadSalesTab();
