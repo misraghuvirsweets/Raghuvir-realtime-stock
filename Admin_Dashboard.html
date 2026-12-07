@@ -175,26 +175,22 @@
       </div>
     </div>
 
-    <!-- =============== CLOSING STOCK (real-time — was "Verification") =============== -->
+    <!-- =============== CLOSING STOCK (Godown / Savali Factory) =============== -->
     <div class="panel" id="view-closing" hidden>
-      <div class="panel-head">✅ Closing Stock — Actual vs System-Generated</div>
+      <div class="panel-head">✅ Closing Stock — Opening + Production − Dispatch</div>
       <div class="panel-body">
-        <p style="font-size:12px; color:var(--text-soft); margin:0;">System-Generated Closing = Opening Stock (previous date's closing) + Dispatch Received (this date) − Sales Sold (this date), compared against the Actual Closing your branch staff enter on the <b>Ram Mandir / Vishrambagh</b> sheet tabs. Computed fresh every time you load this tab — never a stale cached figure.</p>
-        <p style="font-size:12px; color:var(--text-soft); margin:0;">Note on <b>Savali Factory</b> rows: fully system-calculated (no manual closing count exists there) — the Dispatch column shows today's Production (adds to stock) and the Sales column shows today's Dispatch sent out to branches (subtracts). Status shows System Calculated instead of OK/Mismatch since there is no independent count to verify against.</p>
-        <button class="master-btn" type="button" style="width:100%;" onclick="regenerateVerifyForDate()" title="Force-recompute this date from scratch">↻ Recompute This Date</button>
         <div class="formula-banner" id="v-formulaBanner"></div>
+        <input id="v-search" class="search-input" type="text" placeholder="Search item..." oninput="renderVerify()">
         <div class="summary" id="v-summary"></div>
         <div class="table-wrap">
           <table class="verify-table" id="v-dataTable">
             <thead><tr>
-              <th>Branch</th><th>Item</th><th>Category</th>
-              <th>Opening Stock<br><span id="v-th-opening-sub" style="font-weight:400; font-size:9px; text-transform:none; letter-spacing:0;">(Closing Stock of Previous Date)</span></th>
-              <th id="v-th-dispatch">Dispatch</th><th id="v-th-sales">Sales</th>
-              <th>System-Generated<br><span style="font-weight:400; font-size:9px; text-transform:none; letter-spacing:0;">Closing</span></th>
-              <th>Actual Closing<br><span id="v-th-actual-sub" style="font-weight:400; font-size:9px; text-transform:none; letter-spacing:0;">(Closing Stock of This Date)</span></th>
-              <th>Variance</th><th>Status</th>
+              <th>#</th><th>Item</th>
+              <th>Opening Stock<br><span id="v-th-opening-sub" style="font-weight:400; font-size:9px; text-transform:none; letter-spacing:0;"></span></th>
+              <th>Production</th><th>Dispatch</th>
+              <th>Closing Stock<br><span id="v-th-closing-sub" style="font-weight:400; font-size:9px; text-transform:none; letter-spacing:0;"></span></th>
             </tr></thead>
-            <tbody id="v-tableBody"><tr><td colspan="9" style="text-align:center; color:#888; padding:15px;">Loading…</td></tr></tbody>
+            <tbody id="v-tableBody"><tr><td colspan="6" style="text-align:center; color:#888; padding:15px;">Loading…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -351,6 +347,7 @@
         $("view-" + t).hidden = (t !== tab);
       });
       $("global-filter-bar").style.display = (tab === 'rawmat') ? 'none' : 'flex';
+      $("g-branchFilter").style.display = (tab === 'closing') ? 'none' : '';
       if (tab === 'rawmat') { if (!rawMatInitDone) { rawMatInitDone = true; loadRawMatStock(); } return; }
       if (!globalFiltersLoaded) loadGlobalFilters(function(){ reloadActiveDataTab(tab); });
       else reloadActiveDataTab(tab);
@@ -433,8 +430,8 @@
         .withFailureHandler(function(e){ setStatus("Error: " + e.message, "error"); }).getSalesPivotWeb(params);
     }
 
-    /* ======================= CLOSING STOCK TAB (real-time, was "Verification") ======================= */
-    var allVRows = [];
+    /* ======================= CLOSING STOCK TAB (Godown: Opening + Production − Dispatch) ======================= */
+    var vData = null;
 
     function formatDisplayDate_(dateStr) {
       var d = new Date(dateStr + 'T00:00:00');
@@ -442,91 +439,49 @@
       return String(d.getDate()).padStart(2,'0') + '-' + months[d.getMonth()] + '-' + d.getFullYear();
     }
 
-    function updateVerifyBanner() {
-      var dateStr = $("g-dateFilter").value;
-      var branchFilter = $("g-branchFilter").value;
-      if (!dateStr) { $("v-formulaBanner").innerText = ""; return; }
-      var d = new Date(dateStr); var prev = new Date(d.getTime()); prev.setDate(prev.getDate() - 1);
-      var prevStr = prev.getFullYear() + '-' + String(prev.getMonth()+1).padStart(2,'0') + '-' + String(prev.getDate()).padStart(2,'0');
-      var prevDisplay = formatDisplayDate_(prevStr), todayDisplay = formatDisplayDate_(dateStr);
-
-      $("v-th-opening-sub").textContent = '(Yesterday, ' + prevDisplay + ')';
-      $("v-th-actual-sub").textContent = '(Today, ' + todayDisplay + ')';
-
-      if (branchFilter === 'Savali Factory') {
-        // Savali Factory has no manual closing count — it's fully derived from Inventory_Log,
-        // so "Dispatch"/"Sales" here actually mean Production (in) / Dispatch out (out), not
-        // the branch meaning of "dispatch received"/"sales sold". Relabel so it's unambiguous
-        // instead of relying on a small print note elsewhere on the page.
-        $("v-th-dispatch").textContent = 'Production + Return';
-        $("v-th-sales").textContent = 'Dispatch (Out)';
-        $("v-formulaBanner").innerText = 'Savali Factory — Opening Stock (Yesterday, ' + prevDisplay + ', after Production − Dispatch)  +  Production & Vishrambagh Return (' + todayDisplay + ')  −  Dispatch Out (' + todayDisplay + ')  =  System-Generated Closing (' + todayDisplay + '). No manual count exists for the factory, so Actual always equals this calculated figure.';
-      } else {
-        $("v-th-dispatch").textContent = 'Dispatch';
-        $("v-th-sales").textContent = 'Sales';
-        $("v-formulaBanner").innerText = 'Opening Stock (Closing of ' + prevDisplay + ')  +  Dispatch Received (' + todayDisplay + ')  −  Sales Sold (' + todayDisplay + ')  =  System-Generated Closing (' + todayDisplay + ')';
-      }
-    }
-
     function loadVerifyData(dateStr) {
       if (!dateStr) return;
-      updateVerifyBanner();
-      $("v-tableBody").innerHTML = '<tr><td colspan="9" style="text-align:center; color:#888; padding:15px;">Loading… (computing live)</td></tr>';
+      $("v-tableBody").innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding:15px;">Loading… (computing live)</td></tr>';
+      setStatus("Loading closing stock...", "");
       google.script.run
         .withSuccessHandler(function(res){
-          if (!res.success) { $("v-tableBody").innerHTML = '<tr><td colspan="9" style="text-align:center; color:#888; padding:15px;">' + res.message + '</td></tr>'; allVRows = []; return; }
-          allVRows = res.rows; renderVerify();
+          if (!res || !res.success) { $("v-tableBody").innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding:15px;">' + (res ? res.message : 'Error') + '</td></tr>'; vData = null; return; }
+          vData = res; renderVerify(); setStatus("Closing stock loaded.", "success");
         })
-        .withFailureHandler(function(err){ $("v-tableBody").innerHTML = '<tr><td colspan="9" style="text-align:center; color:#888; padding:15px;">Error: ' + err.message + '</td></tr>'; })
-        .getOrGenerateVerificationData(dateStr);
+        .withFailureHandler(function(err){ $("v-tableBody").innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding:15px;">Error: ' + err.message + '</td></tr>'; })
+        .getGodownDailyLedgerWeb({ date: dateStr, category: $("g-categoryFilter").value, hideZero: true });
     }
 
     function renderVerify() {
-      var branchFilter = $("g-branchFilter").value, categoryFilter = $("g-categoryFilter").value;
-      var rows = allVRows.filter(function(r){
-        return (branchFilter === 'All' || r.branch === branchFilter)
-          && (categoryFilter === 'All' || (r.category || '') === categoryFilter);
-      });
+      if (!vData) return;
+      var prev = formatDisplayDate_(vData.prevDate), today = formatDisplayDate_(vData.date);
+      $("v-th-opening-sub").textContent = '(' + prev + ')';
+      $("v-th-closing-sub").textContent = '(' + today + ')';
+      $("v-formulaBanner").innerText = 'Opening Stock (Closing of ' + prev + ')  +  Production (' + today + ')  −  Dispatch (' + today + ')  =  Closing Stock (' + today + ').   Items not entered in the 05-Dec closing sheet start from 0.';
 
-      var tbody = $("v-tableBody"); tbody.innerHTML = '';
-      if (!rows.length) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#888; padding:15px;">No rows match this filter.</td></tr>';
-      rows.forEach(function(r){
-        var tr = document.createElement('tr');
-        if (r.status === 'MISMATCH') tr.className = 'mismatch'; else if (r.status.indexOf('No ') === 0) tr.className = 'noentry';
-        var statusClass = 'status-' + r.status.replace(/ /g, '-');
-        var openingDisp = (r.opening === '' ? '—' : r.opening);
-        tr.innerHTML = '<td>' + r.branch + '</td><td>' + r.item + '</td><td>' + (r.category || '—') + '</td><td>' + openingDisp + '</td>' +
-          '<td>' + r.dispatch + '</td><td>' + r.sales + '</td><td>' + r.expected + '</td>' +
-          '<td>' + (r.actual === '' ? '—' : r.actual) + '</td><td>' + (r.variance === '' ? '—' : r.variance) + '</td>' +
-          '<td><span class="status-pill ' + statusClass + '">' + r.status + '</span></td>';
-        tbody.appendChild(tr);
-      });
+      var q = ($("v-search").value || "").trim().toLowerCase();
+      var rows = vData.rows.filter(function(r){ return !q || r.item.toLowerCase().indexOf(q) !== -1; });
+      var t = { opening:0, production:0, dispatch:0, closing:0 };
+      rows.forEach(function(r){ for (var k in t) t[k] += r[k]; });
+      for (var k in t) t[k] = Math.round(t[k] * 100) / 100;
 
-      var total = rows.length;
-      var mismatches = rows.filter(function(r){ return r.status === 'MISMATCH'; }).length;
-      var ok = rows.filter(function(r){ return r.status === 'OK'; }).length;
-      var noEntry = rows.filter(function(r){ return r.status.indexOf('No ') === 0; }).length;
+      var tbody = $("v-tableBody");
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding:15px;">No stock or entries for this date.</td></tr>'; }
+      else {
+        var html = '';
+        rows.forEach(function(r, i){
+          html += '<tr' + (r.closing < 0 ? ' class="mismatch"' : '') + '><td>' + (i+1) + '</td><td>' + r.item + '</td><td>' + r.opening + '</td>' +
+            '<td style="color:var(--green); font-weight:600;">' + r.production + '</td><td style="color:var(--terracotta); font-weight:600;">' + r.dispatch + '</td>' +
+            '<td><b>' + r.closing + '</b></td></tr>';
+        });
+        html += '<tr style="background:#faf5f0; font-weight:700;"><td></td><td>TOTAL</td><td>' + t.opening + '</td><td>' + t.production + '</td><td>' + t.dispatch + '</td><td>' + t.closing + '</td></tr>';
+        tbody.innerHTML = html;
+      }
       $("v-summary").innerHTML =
-        '<div class="card"><div class="num">' + total + '</div><div class="lbl">Items Shown</div></div>' +
-        '<div class="card"><div class="num" style="color:var(--green)">' + ok + '</div><div class="lbl">OK</div></div>' +
-        '<div class="card"><div class="num" style="color:var(--terracotta)">' + mismatches + '</div><div class="lbl">Mismatches</div></div>' +
-        '<div class="card"><div class="num" style="color:#7f8c8d">' + noEntry + '</div><div class="lbl">No Entry</div></div>';
-    }
-
-    // Force-recomputes Closing Stock for the currently selected date from scratch.
-    function regenerateVerifyForDate() {
-      var dateStr = $("g-dateFilter").value;
-      if (!dateStr) { setStatus("Pick a date first.", "error"); return; }
-      $("v-tableBody").innerHTML = '<tr><td colspan="9" style="text-align:center; color:#888; padding:15px;">Regenerating…</td></tr>';
-      setStatus("Regenerating closing stock for " + dateStr + "...", "");
-      google.script.run
-        .withSuccessHandler(function(res){
-          if (!res.success) { setStatus("Regenerate failed: " + res.message, "error"); return; }
-          setStatus("Regenerated " + dateStr + ".", "success");
-          loadVerifyData(dateStr);
-        })
-        .withFailureHandler(function(err){ setStatus("Regenerate error: " + err.message, "error"); })
-        .dashboardRunForDate(dateStr);
+        '<div class="card"><div class="num">' + t.opening + '</div><div class="lbl">Opening (' + prev + ')</div></div>' +
+        '<div class="card"><div class="num" style="color:var(--green)">+' + t.production + '</div><div class="lbl">Production</div></div>' +
+        '<div class="card"><div class="num" style="color:var(--terracotta)">−' + t.dispatch + '</div><div class="lbl">Dispatch</div></div>' +
+        '<div class="card"><div class="num" style="color:var(--navy)">' + t.closing + '</div><div class="lbl">Closing (' + today + ')</div></div>';
     }
 
     /* ======================= RAW MATERIALS (IMS live stock + consumption log) ======================= */
