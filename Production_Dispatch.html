@@ -544,10 +544,10 @@
     var urlParamsForPage = new URLSearchParams(window.location.search);
     var manualPresetCategory = urlParamsForPage.get('category');
     var categoryLockActive = !!manualPresetCategory;
-    // A locked link can cover MORE than one category. Either list them in the link
-    // (?category=Bakery,Snack) or add a group here — the existing "?category=Bakery" link
-    // automatically includes every category whose name contains "snack" (Snack / Snacks).
-    var CATEGORY_LINK_GROUPS = { 'bakery': ['bakery', 'snack'] };
+    // A locked link can cover MORE than one category (Master column C "Dept"). Names here must
+    // match the Dept value EXACTLY (case doesn't matter). The existing "?category=Bakery" link
+    // is locked to Bakery + Snacks + A1 Snacks — all three load together, no picker, no changing.
+    var CATEGORY_LINK_GROUPS = { 'bakery': ['Bakery', 'Snacks', 'A1 Snacks'] };
     var lockedCategoryList = []; // real category names this link is locked to (filled once categories load)
     var MULTI_CATEGORY_VALUE = "__LOCKED_MULTI__";
     var manualCategoriesLoaded = false;
@@ -1025,7 +1025,7 @@
         $("manual-entry-panel").querySelector(".manual-secondary-btn").innerText = "← Back to Menu";
         loadOutwardManualItems();
       } else {
-        $("manual-category-select").style.display = "";
+        $("manual-category-select").style.display = categoryLockActive ? "none" : "";
         $("manual-entry-panel").querySelector(".manual-secondary-btn").innerText = "← Back to Scan";
         if (!manualCategoriesLoaded) loadManualCategories();
         else if (categoryLockActive) applyManualPresetCategory();
@@ -1069,12 +1069,9 @@
       var wanted = [];
       String(manualPresetCategory || "").split(",").forEach(function(p){
         p = p.trim().toLowerCase(); if (!p) return;
-        (CATEGORY_LINK_GROUPS[p] || [p]).forEach(function(w){ if (wanted.indexOf(w) === -1) wanted.push(w); });
+        (CATEGORY_LINK_GROUPS[p] || [p]).forEach(function(w){ w = w.toLowerCase(); if (wanted.indexOf(w) === -1) wanted.push(w); });
       });
-      return allCats.filter(function(c){
-        var lc = c.toLowerCase();
-        return wanted.some(function(w){ return lc === w || lc.indexOf(w) !== -1; });
-      });
+      return allCats.filter(function(c){ return wanted.indexOf(c.trim().toLowerCase()) !== -1; }); // exact match only
     }
 
     function applyManualPresetCategory() {
@@ -1083,18 +1080,11 @@
       var allCats = Array.from(select.options).map(function(o){ return o.value; }).filter(function(v){ return v && v !== MULTI_CATEGORY_VALUE; });
       lockedCategoryList = resolveLockedCategories(allCats);
       if (!lockedCategoryList.length) return;
-      if (lockedCategoryList.length === 1) {
-        select.value = lockedCategoryList[0];
-        select.disabled = true;
-        select.style.display = "none";
-      } else {
-        // Several categories: picker shows ONLY these + an "all of them" option (default).
-        select.innerHTML = '<option value="' + MULTI_CATEGORY_VALUE + '">All — ' + lockedCategoryList.join(' + ') + '</option>' +
-          lockedCategoryList.map(function(c){ return '<option value="' + c + '">' + c + '</option>'; }).join('');
-        select.value = MULTI_CATEGORY_VALUE;
-        select.disabled = false;
-        select.style.display = "";
-      }
+      // Fully locked: all locked categories load together; the picker is hidden and disabled.
+      select.innerHTML = '<option value="' + MULTI_CATEGORY_VALUE + '">' + lockedCategoryList.join(' + ') + '</option>';
+      select.value = MULTI_CATEGORY_VALUE;
+      select.disabled = true;
+      select.style.display = "none";
       $("manual-category-locked-tag").style.display = "block";
       $("manual-category-locked-tag").innerText = "🔒 Locked to category: " + lockedCategoryList.join(' + ');
       loadManualItemsForCategory();
