@@ -133,7 +133,7 @@
   <div class="wrap">
     <header>
       <h1>Raghuvir Sweets & Bakers</h1>
-      <p>Godown Stock Dashboard — Savali Factory (daily, real-time)</p>
+      <p>Godown Stock Dashboard — Savali Factory (fresh start after 05-Dec-2026, real-time)</p>
     </header>
 
     <div class="panel">
@@ -280,15 +280,20 @@
 
     function render(){
       if (!data) return;
-      var prev = fmt(data.prevDate), today = fmt(data.date);
-      var extra = false;
-      $("formulaBanner").innerText = 'Opening Stock (= Closing of ' + prev + ')  +  Total Production (' + today + ')  −  Total Dispatch (' + today + ')  =  Closing Stock (' + today + ').  Tomorrow\'s Opening = today\'s Closing.';
+      var prev = fmt(data.prevDate), today = fmt(data.date), reset = fmt(data.resetDate);
+      var banner = 'Opening Stock (= Closing of ' + prev + ')  +  Total Production (' + today + ')  −  Total Dispatch (' + today + ')  =  Closing Stock (' + today + ').  Tomorrow\'s Opening = today\'s Closing.';
+      if (data.isBackupPeriod) banner = '⚠ BACKUP VIEW — ' + today + ' is before the reset date (' + reset + '). This is the OLD calculation, kept only for reference.';
+      else if (data.isResetDay) banner = 'RESET DAY (' + reset + ') — Production & Dispatch are this day\'s real entries. Closing = the figure you entered in the Godown_Closing_Stock sheet. Opening = Closing − Production + Dispatch (worked backwards). Running stock starts from this Closing on the next day.';
+      else if (data.prevDate === data.resetDate) banner += '  (Opening today = your manual Closing of ' + reset + ' from the Godown_Closing_Stock sheet.)';
+      $("formulaBanner").innerText = banner;
+      $("formulaBanner").style.background = data.isBackupPeriod ? 'var(--terracotta-soft)' : '';
+
       var hide = $("hideZero").checked, q = ($("search").value || "").trim().toLowerCase();
       var rows = data.rows.filter(function(r){
-        if (hide && !data.onlySetItems && !r.opening && !r.production && !r.ret && !r.dispatch && !r.outward && !r.consumption && !r.closing) return false;
+        if (hide && !r.opening && !r.production && !r.dispatch && !r.closing) return false;
         return !q || r.item.toLowerCase().indexOf(q) !== -1;
       });
-      var t = { opening:0, production:0, ret:0, dispatch:0, outward:0, consumption:0, closing:0 };
+      var t = { opening:0, production:0, dispatch:0, closing:0 };
       rows.forEach(function(r){ for (var k in t) t[k] += r[k]; });
       for (var k in t) t[k] = r2(t[k]);
 
@@ -299,23 +304,17 @@
         '<div class="card"><div class="num" style="color:var(--navy)">' + t.closing + '</div><div class="lbl">Closing (' + today + ')</div></div>';
 
       var box = $("table-box");
-      if (!rows.length) { box.innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">' + (data.onlySetItems ? 'Is date tak Godown_Opening_Stock me koi product set nahi hai. Wo date ya uske baad ki date chuno.' : 'No items for this filter.') + '</div>'; return; }
-      var head = '<th>#</th><th>Item</th><th>Category</th><th class="num">Opening<br><span style="font-weight:400;font-size:9px;text-transform:none;">(' + prev + ')</span></th><th class="num">+ Production</th>' +
-        (extra ? '<th class="num">+ Return</th>' : '') + '<th class="num">− Dispatch</th>' +
-        (extra ? '<th class="num">− Outward</th><th class="num">− Consumption</th>' : '') +
-        '<th class="num">Closing<br><span style="font-weight:400;font-size:9px;text-transform:none;">(' + today + ')</span></th>';
-      var html = '<div class="table-wrap"><table class="verify-table"><thead><tr>' + head + '</tr></thead><tbody>';
+      if (!rows.length) { box.innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">No stock or entries for this date. (Have you filled the ' + reset + ' closing stock in the Godown_Closing_Stock sheet?)</div>'; return; }
+      var html = '<div class="table-wrap"><table class="verify-table"><thead><tr><th>#</th><th>Item</th><th>Category</th>' +
+        '<th class="num">Opening<br><span style="font-weight:400;font-size:9px;text-transform:none;">(' + prev + ' closing)</span></th>' +
+        '<th class="num">+ Production</th><th class="num">− Dispatch</th>' +
+        '<th class="num">Closing<br><span style="font-weight:400;font-size:9px;text-transform:none;">(' + today + ')</span></th></tr></thead><tbody>';
       rows.forEach(function(r, i){
         html += '<tr' + (r.closing < 0 ? ' class="mismatch"' : '') + '><td>' + (i+1) + '</td><td>' + r.item + '</td><td>' + (r.category || '—') + '</td>' +
-          '<td class="num">' + r.opening + '</td><td class="num plus">' + r.production + '</td>' +
-          (extra ? '<td class="num plus">' + r.ret + '</td>' : '') + '<td class="num minus">' + r.dispatch + '</td>' +
-          (extra ? '<td class="num minus">' + r.outward + '</td><td class="num minus">' + r.consumption + '</td>' : '') +
+          '<td class="num">' + r.opening + '</td><td class="num plus">' + r.production + '</td><td class="num minus">' + r.dispatch + '</td>' +
           '<td class="num closing-cell"' + (r.closing < 0 ? ' style="color:var(--terracotta)"' : '') + '>' + r.closing + '</td></tr>';
       });
-      html += '<tr class="total-row"><td></td><td>TOTAL</td><td></td><td class="num">' + t.opening + '</td><td class="num">' + t.production + '</td>' +
-        (extra ? '<td class="num">' + t.ret + '</td>' : '') + '<td class="num">' + t.dispatch + '</td>' +
-        (extra ? '<td class="num">' + t.outward + '</td><td class="num">' + t.consumption + '</td>' : '') +
-        '<td class="num">' + t.closing + '</td></tr></tbody></table></div>';
+      html += '<tr class="total-row"><td></td><td>TOTAL</td><td></td><td class="num">' + t.opening + '</td><td class="num">' + t.production + '</td><td class="num">' + t.dispatch + '</td><td class="num">' + t.closing + '</td></tr></tbody></table></div>';
       box.innerHTML = html;
     }
 
