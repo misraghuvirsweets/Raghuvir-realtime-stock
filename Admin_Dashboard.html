@@ -455,9 +455,9 @@
     function renderVerify() {
       if (!vData) return;
       var prev = formatDisplayDate_(vData.prevDate), today = formatDisplayDate_(vData.date);
-      $("v-th-opening-sub").textContent = '(' + prev + ')';
+      $("v-th-opening-sub").textContent = '(' + today + ')';
       $("v-th-closing-sub").textContent = '(' + today + ')';
-      $("v-formulaBanner").innerText = 'Opening Stock (Closing of ' + prev + ')  +  Production (' + today + ')  −  Dispatch (' + today + ')  =  Closing Stock (' + today + ').   Items not entered in the 05-Dec closing sheet start from 0.';
+      $("v-formulaBanner").innerText = 'Opening Stock (' + today + ')  +  Production (' + today + ')  −  Dispatch (' + today + ')  =  Closing Stock (' + today + ').   Opening of ' + today + ' = Closing of ' + prev + '. Items with no stock entry are taken as 0.';
 
       var q = ($("v-search").value || "").trim().toLowerCase();
       var rows = vData.rows.filter(function(r){ return !q || r.item.toLowerCase().indexOf(q) !== -1; });
@@ -478,7 +478,7 @@
         tbody.innerHTML = html;
       }
       $("v-summary").innerHTML =
-        '<div class="card"><div class="num">' + t.opening + '</div><div class="lbl">Opening (' + prev + ')</div></div>' +
+        '<div class="card"><div class="num">' + t.opening + '</div><div class="lbl">Opening (' + today + ')</div></div>' +
         '<div class="card"><div class="num" style="color:var(--green)">+' + t.production + '</div><div class="lbl">Production</div></div>' +
         '<div class="card"><div class="num" style="color:var(--terracotta)">−' + t.dispatch + '</div><div class="lbl">Dispatch</div></div>' +
         '<div class="card"><div class="num" style="color:var(--navy)">' + t.closing + '</div><div class="lbl">Closing (' + today + ')</div></div>';
