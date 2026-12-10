@@ -1072,7 +1072,17 @@
     }
 
     function loadManualCategories() {
+      var storedCats = lsGet_('pd_categories');
+      if (storedCats && storedCats.length && !manualCategoriesLoaded) fillManualCategories_(storedCats);
       google.script.run.withSuccessHandler(function(cats){
+        if (cats && cats.length) lsSet_('pd_categories', cats);
+        if (manualCategoriesLoaded) return; // already filled from storage
+        fillManualCategories_(cats);
+      }).withFailureHandler(function(e){ if (!manualCategoriesLoaded) setLogStatus("Could not load categories.", "error"); }).getCategoriesWeb();
+    }
+
+    function fillManualCategories_(cats) {
+      (function(cats){
         var select = $("manual-category-select");
         select.innerHTML = '<option value="">Select a category...</option>';
         if (cats && cats.length > 0) {
@@ -1080,7 +1090,7 @@
           manualCategoriesLoaded = true;
           if (categoryLockActive) applyManualPresetCategory();
         } else select.innerHTML = '<option value="">No categories found</option>';
-      }).withFailureHandler(function(e){ setLogStatus("Could not load categories.", "error"); }).getCategoriesWeb();
+      })(cats);
     }
 
     // Works out which real categories the ?category= link covers.
@@ -1131,12 +1141,39 @@
       };
       if (manualItemsCache[cacheKey]) { showItems(manualItemsCache[cacheKey]); return; }
 
+      // INSTANT: show the list saved on this phone/PC last time (0 sec), then fetch fresh stock
+      // numbers in the background and quietly update them.
+      var stored = lsGet_('pd_items_' + cacheKey);
+      if (stored && stored.length) { showItems(stored); setLogStatus("Loaded " + stored.length + " items (updating stock...)", "success"); }
+
       // ONE server call for all categories (before: one call per category, each re-reading the sheet).
       google.script.run.withSuccessHandler(function(items){
         items = items || [];
         manualItemsCache[cacheKey] = items;
-        if ($("manual-category-select").value === category) showItems(items); // ignore if user switched meanwhile
-      }).withFailureHandler(function(e){ setLogStatus("Items load failed: " + e.message, "error"); }).getProductsByCategoriesWeb(cats);
+        lsSet_('pd_items_' + cacheKey, items);
+        if ($("manual-category-select").value !== category) return; // user switched meanwhile
+        if (stored && stored.length) updateGridStockOnly_(items);     // keep typed quantities
+        else showItems(items);
+        setLogStatus("Loaded " + items.length + " items in " + label + ".", "success");
+      }).withFailureHandler(function(e){ if (!stored) setLogStatus("Items load failed: " + e.message, "error"); }).getProductsByCategoriesWeb(cats);
+    }
+
+    // localStorage helpers (wrapped — some browsers block storage)
+    function lsGet_(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+    function lsSet_(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+    // Updates only the "Godown Stock" text on already-shown cards; adds/removes cards only if the
+    // item list itself changed and nothing has been typed yet.
+    function updateGridStockOnly_(items) {
+      var cards = document.querySelectorAll("#manual-items-grid .manual-item-card");
+      var typed = Array.from(document.querySelectorAll("#manual-items-grid .manual-item-qty-input")).some(function(i){ return i.value !== ""; });
+      if (cards.length !== items.length && !typed) { renderManualItemsGrid(items); updateManualSummary(items.length); return; }
+      var byName = {};
+      items.forEach(function(it){ byName[it.name.toLowerCase()] = it; });
+      cards.forEach(function(card){
+        var it = byName[card.getAttribute("data-name")];
+        if (it) card.querySelector(".manual-item-meta").innerText = "Code: " + (it.barcode || '—') + " | Godown Stock: " + it.godownStock + " " + it.unit;
+      });
     }
 
     var manualItemsCache = {};
