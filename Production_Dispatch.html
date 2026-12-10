@@ -1096,6 +1096,8 @@
     function applyManualPresetCategory() {
       if (!manualPresetCategory) return;
       var select = $("manual-category-select");
+      // Already locked earlier (2nd time Manual Entry is opened) — just reload/show the items.
+      if (lockedCategoryList.length && select.value === MULTI_CATEGORY_VALUE) { loadManualItemsForCategory(); return; }
       var allCats = Array.from(select.options).map(function(o){ return o.value; }).filter(function(v){ return v && v !== MULTI_CATEGORY_VALUE; });
       lockedCategoryList = resolveLockedCategories(allCats);
       if (!lockedCategoryList.length) return;
@@ -1117,21 +1119,31 @@
       $("manual-items-grid").innerHTML = '<div style="text-align:center; color:#888; padding:15px; font-size:13px;">Loading items...</div>';
       setLogStatus("Loading items in " + label + "...", "");
 
-      var results = [], pending = cats.length, failed = false;
-      cats.forEach(function(c, idx){
-        google.script.run.withSuccessHandler(function(items){
-          results[idx] = items || [];
-          if (--pending === 0 && !failed) {
-            var merged = [].concat.apply([], results);
-            merged.sort(function(a, b){ return a.name.localeCompare(b.name); });
-            renderManualItemsGrid(merged);
-            $("manual-summary-bar").style.display = "flex";
-            updateManualSummary(merged.length);
-            setLogStatus("Loaded " + merged.length + " items in " + label + ".", "success");
-          }
-        }).withFailureHandler(function(e){ failed = true; setLogStatus("Items load failed.", "error"); }).getProductsByCategoryWeb(c);
-      });
+      // SPEED: items are kept in memory per category set. Opening Production → Dispatch →
+      // Production again shows them instantly; the memory is cleared after every successful
+      // submit so Godown stock numbers are fresh again.
+      var cacheKey = cats.join('|');
+      var showItems = function(items){
+        renderManualItemsGrid(items);
+        $("manual-summary-bar").style.display = "flex";
+        updateManualSummary(items.length);
+        setLogStatus("Loaded " + items.length + " items in " + label + ".", "success");
+      };
+      if (manualItemsCache[cacheKey]) { showItems(manualItemsCache[cacheKey]); return; }
+
+      // ONE server call for all categories (before: one call per category, each re-reading the sheet).
+      google.script.run.withSuccessHandler(function(items){
+        items = items || [];
+        manualItemsCache[cacheKey] = items;
+        if ($("manual-category-select").value === category) showItems(items); // ignore if user switched meanwhile
+      }).withFailureHandler(function(e){ setLogStatus("Items load failed: " + e.message, "error"); }).getProductsByCategoriesWeb(cats);
     }
+
+    var manualItemsCache = {};
+    function clearManualItemsCache_() { manualItemsCache = {}; }
+
+    // SPEED: load the category list as soon as the page opens, so Manual Entry doesn't wait for it.
+    window.addEventListener('DOMContentLoaded', function(){ if (!manualCategoriesLoaded) loadManualCategories(); });
 
     function renderManualItemsGrid(items) {
       var box = $("manual-items-grid");
@@ -1251,6 +1263,7 @@
             centralBatchCollection = []; refreshHistoryLogDisplay(); exitDashboardScreen();
             return;
           }
+          clearManualItemsCache_(); // stock changed — reload fresh numbers next time
           if (currentActiveMode === "out") showChallanPreview(batchSnapshot, dispatchBranchSnapshot, res.challanNo || '');
           else {
             var allWarnings = [].concat(res.imsWarnings || [], res.outwardWarnings || []);
