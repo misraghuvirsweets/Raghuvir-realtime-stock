@@ -560,10 +560,27 @@
       }).join('');
     })();
 
-    function openDashboardScreen(mode) {
-      currentActiveMode = mode;
+    // Clears everything left over from the previous mode (Production / Dispatch / Outward /
+    // Consumption): the staged batch, the manual-entry grid with its typed Qty boxes, the search
+    // box, the summary bar and the selected category. Without this, quantities typed in
+    // Production were still showing when Dispatch was opened.
+    function resetDeskWorkspace_() {
       centralBatchCollection = [];
+      currentScannedPayload = null;
       selectedBranchName = null;
+      $("manual-items-grid").innerHTML = "Pick a category above to load its items.";
+      $("manual-item-search").value = "";
+      $("manual-summary-bar").style.display = "none";
+      $("manual-summary-text").innerText = "0 items loaded";
+      $("manual-summary-touched").innerText = "0 entered";
+      if (!categoryLockActive) $("manual-category-select").value = "";
+      $("manual-entry-panel").style.display = "none";
+      refreshHistoryLogDisplay();
+    }
+
+    function openDashboardScreen(mode) {
+      resetDeskWorkspace_();
+      currentActiveMode = mode;
       $("menu-screen").hidden = true;
       $("desk-dashboard").hidden = false;
 
@@ -592,9 +609,8 @@
     }
 
     function exitDashboardScreen() {
+      resetDeskWorkspace_();
       currentActiveMode = null;
-      centralBatchCollection = [];
-      selectedBranchName = null;
       $("desk-dashboard").hidden = true;
       $("menu-screen").hidden = false;
     }
@@ -810,6 +826,9 @@
 
     function selectBranch(branchName) {
       selectedBranchName = branchName;
+      // Items already staged must go to the branch picked now, not the earlier one.
+      centralBatchCollection.forEach(function(e){ if (e.type === "DISPATCH") e.branch = branchName; });
+      refreshHistoryLogDisplay();
       updateBranchButtonStates();
       updateScanBoxLockState();
       setLogStatus("Branch set to: " + branchName, "success");
